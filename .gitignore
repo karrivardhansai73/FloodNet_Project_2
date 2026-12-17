@@ -1,0 +1,51 @@
+# Python environments, caches, and test/tool output
+__pycache__/
+*.py[cod]
+*.so
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# Original data and persistent Google Drive data. Never commit these.
+/dataset/
+/data/
+/archive (1)/
+/final_dataset.json
+/splits/
+/manifests/
+
+# Generated experiments and model weights.
+/checkpoints/
+/results/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.h5
+
+# Jupyter temporary files; notebooks themselves may be committed when added.
+.ipynb_checkpoints/
+
+# Credentials, keys, and local configuration with secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*credentials*.json
+*token*.json
+service_account*.json
+
+/dataset_analysis.json

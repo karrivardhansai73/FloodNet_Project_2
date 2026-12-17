@@ -1,0 +1,10 @@
+# Install the CUDA-compatible PyTorch build in Google Colab as appropriate.
+torch
+torchvision
+numpy
+Pillow
+PyYAML
+matplotlib
+seaborn
+tqdm
+scikit-learn

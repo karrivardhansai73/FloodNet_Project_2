@@ -1,0 +1,67 @@
+# Proposed experiment configuration. Values are not evidence of completed training.
+project:
+  name: floodnet_pspnet
+  seed: 42
+
+paths:
+  # Code is cloned here in Colab; persistent data stays on mounted Google Drive.
+  project_root: /content/FloodNet-Project
+  persistent_storage_root: /content/drive/MyDrive/FloodNet-Project
+  dataset_root: /content/drive/MyDrive/FloodNet-Project/archive (1)/FloodNet Challenge - Track 1
+  final_dataset_manifest: /content/drive/MyDrive/FloodNet-Project/final_dataset.json
+  split_manifest_dir: /content/drive/MyDrive/FloodNet-Project/splits
+  checkpoint_dir: /content/drive/MyDrive/FloodNet-Project/checkpoints
+  results_dir: /content/drive/MyDrive/FloodNet-Project/results
+
+dataset:
+  num_classes: 10
+  class_names:
+    - Background
+    - Flooded Building
+    - Non-Flooded Building
+    - Flooded Road
+    - Non-Flooded Road
+    - Water
+    - Tree
+    - Vehicle
+    - Pool
+    - Grass
+  image_size: [512, 512]
+  split_ratios: [0.8, 0.1, 0.1]
+  imagenet_mean: [0.485, 0.456, 0.406]
+  imagenet_std: [0.229, 0.224, 0.225]
+  horizontal_flip_probability: 0.5
+  vertical_flip_probability: 0.5
+  brightness_jitter: 0.1
+  contrast_jitter: 0.1
+
+model:
+  architecture: PSPNet
+  backbone: resnet101
+  pretrained_backbone: true
+  output_stride: 8
+  pyramid_pool_scales: [1, 2, 3, 6]
+  auxiliary_head: true
+
+training:
+  epochs: 30
+  batch_size: 4
+  optimizer: SGD
+  learning_rate: 0.0001
+  momentum: 0.9
+  weight_decay: 0.0001
+  scheduler: polynomial
+  polynomial_power: 0.9
+  auxiliary_loss_weight: 0.4
+  loss: weighted_cross_entropy
+  mixed_precision: true
+  selection_metric: validation_mean_iou
+  save_checkpoint_every_epoch: true
+  resume_checkpoint: null
+  num_workers: 2
+  pin_memory: true
+
+evaluation:
+  ignore_index: null
+  report_absent_classes: true
+  save_visualizations: true

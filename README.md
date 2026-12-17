@@ -1,0 +1,99 @@
+# FloodNet PSPNet Project
+
+Semantic-segmentation project for FloodNet Challenge Track 1. GitHub stores version-controlled code; Google Drive stores the dataset, manifests, model weights, checkpoints, and generated results. Read `PROJECT.md` for requirements and `AGENTS.md` for persistent development rules.
+
+## Repository contents
+
+- `src/`: Python source code.
+- `configs/`: configurable experiment and storage paths.
+- `docs/`: beginner-friendly module explanations.
+- `scripts/` and `tests/`: verification and automated tests.
+- `notebooks/`: source notebooks when intentionally added.
+
+The original dataset is never changed or committed.
+
+## Storage layout
+
+| Location | Contents | Git status |
+| --- | --- | --- |
+| Local project / GitHub repository | Code, configs, tests, scripts, notebooks, and documentation | Commit these files. |
+| `/content/FloodNet-Project` in Colab | Disposable clone of the code repository | Recreated by `git clone`. |
+| `/content/drive/MyDrive/FloodNet-Project` | Dataset, `final_dataset.json`, `splits/`, checkpoints, and results | Never commit or upload to GitHub. |
+
+`configs/config.yaml` keeps the code location and the absolute Google Drive storage paths separate. It can be adjusted for another persistent-storage location without changing source code.
+
+## One-time GitHub setup
+
+1. On GitHub, select **New repository**, choose a name such as `FloodNet-Project`, and choose visibility yourself. Leave the repository empty: do not ask GitHub to add a README, `.gitignore`, or license.
+2. Creating a repository in the browser is your explicit publishing decision. This project does not create a GitHub repository or upload files for you.
+3. In PowerShell, open the project folder and replace `YOUR-ACCOUNT` and `YOUR-REPOSITORY` with the empty repository’s URL.
+
+```powershell
+cd "C:\Users\vardh\OneDrive\Documents\FloodNet_model_psp\FloodNet-Project"
+git status
+git add src configs docs scripts tests notebooks README.md AGENTS.md PROJECT.md requirements.txt .gitignore
+git diff --cached
+git commit -m "Initialize FloodNet project workflow"
+git remote add origin https://github.com/YOUR-ACCOUNT/YOUR-REPOSITORY.git
+git push -u origin main
+```
+
+Command meanings:
+
+- `git status` lists changed, untracked, and staged files before action.
+- `git add ...` stages only the named code and documentation paths. Ignored data should not be staged.
+- `git diff --cached` previews exactly what the next commit contains.
+- `git commit -m ...` makes a local history snapshot; it does not upload anything.
+- `git remote add origin ...` stores the GitHub destination locally. Never place a token in this URL.
+- `git push -u origin main` uploads `main` after you created the repository and authenticated with GitHub.
+
+For each later code change:
+
+```powershell
+git status
+git add src configs docs scripts tests notebooks README.md AGENTS.md PROJECT.md requirements.txt .gitignore
+git diff --cached
+git commit -m "Describe the change"
+git push
+```
+
+Use a personal access token only when GitHub prompts you, or configure SSH/Git Credential Manager. Never save a token in a tracked source file, notebook, command URL, or `.env` file.
+
+## Google Colab workflow
+
+Mount Drive for persistent data, then clone code into `/content` rather than Drive:
+
+```python
+from google.colab import drive
+drive.mount("/content/drive")
+```
+
+```bash
+!git clone https://github.com/YOUR-ACCOUNT/YOUR-REPOSITORY.git /content/FloodNet-Project
+%cd /content/FloodNet-Project
+!pip install -r requirements.txt
+!python -m unittest tests.test_manifest_formats -v
+```
+
+For a later Colab session, reuse the clone and download only approved code updates:
+
+```bash
+%cd /content/FloodNet-Project
+!git pull --ff-only origin main
+!pip install -r requirements.txt
+```
+
+`git clone` creates a disposable code copy. `git pull --ff-only origin main` downloads linear updates and stops instead of creating an unexpected merge. Neither command changes Drive data.
+
+Run Phase 2 against the Google Drive dataset with Linux shell syntax:
+
+```bash
+%cd /content/FloodNet-Project
+!python src/split_dataset.py \
+  --manifest "/content/drive/MyDrive/FloodNet-Project/final_dataset.json" \
+  --output-dir "/content/drive/MyDrive/FloodNet-Project/splits" \
+  --dataset-root "/content/drive/MyDrive/FloodNet-Project/archive (1)/FloodNet Challenge - Track 1"
+!python scripts/verify_phase2.py
+```
+
+Complete saved split files are loaded rather than replaced. Use `--overwrite` only after reviewing a deliberate split change. Do not run `git add -f` on ignored data, credentials, or model artifacts.
