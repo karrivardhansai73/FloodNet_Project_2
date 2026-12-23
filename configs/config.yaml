@@ -56,6 +56,9 @@ training:
   polynomial_power: 0.9
   auxiliary_loss_weight: 0.4
   loss: weighted_cross_entropy
+  class_weight_strategy: inverse_sqrt_frequency
+  class_weight_epsilon: 1.0e-8
+  ignore_index: 255
   mixed_precision: true
   selection_metric: validation_mean_iou
   save_checkpoint_every_epoch: true
@@ -64,6 +67,6 @@ training:
   pin_memory: true
 
 evaluation:
-  ignore_index: null
+  ignore_index: 255
   report_absent_classes: true
   save_visualizations: true

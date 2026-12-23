@@ -115,3 +115,15 @@ The default uses `pretrained=False`, so tests do not require an internet downloa
 ```
 
 Expected 512×512 batch-one dimensions are layer3 `[1, 1024, 64, 64]`, layer4 `[1, 2048, 64, 64]`, PPM output `[1, 4096, 64, 64]`, and main logits `[1, 10, 512, 512]`. Synthetic logits and masks are architecture checks, not FloodNet predictions or metrics.
+
+## Phase 4 loss and metrics verification
+
+Phase 4 reads only `/content/drive/MyDrive/FloodNet-Project/splits/training_class_statistics.json` for class weighting. It never reads validation/test statistics or alters saved splits. Unit tests use temporary JSON and synthetic tensors only.
+
+```bash
+%cd /content/FloodNet_Project_2
+!python -m unittest tests.test_losses tests.test_metrics -v
+!python scripts/verify_phase4.py
+```
+
+The verifier prints real saved **training-only** frequencies and derived weights, plus clearly labeled synthetic loss/metric values. It also performs a lightweight `pretrained=False` PSPNet interface check; it does not train the model.
