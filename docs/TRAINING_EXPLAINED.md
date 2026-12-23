@@ -24,7 +24,7 @@ SGD updates a parameter approximately as `v = momentum*v + gradient + weight_dec
 
 `train_one_epoch` calls PSPNet, calculates main and auxiliary loss, and reports both main and total loss. Loss numerators are multiplied by CrossEntropyLoss’s actual denominator (valid pixels or sum of their class weights) before epoch division, so different batch sizes do not receive equal weight. Metrics use detached main logits and one full confusion matrix. Progress shows current loss and LR; returned timing supports later ETA reporting.
 
-`validate` has `@torch.inference_mode()`, calls `model.eval()`, uses only `out`, makes no optimizer update, and aggregates validation loss and one confusion matrix. Undefined class values remain NaN and are recorded. Selection uses `val_foreground_miou`, not loss or test performance.
+`validate` has `@torch.inference_mode()`, calls `model.eval()`, uses only `out`, makes no optimizer update, and aggregates validation loss and one confusion matrix. Undefined class values remain NaN and are recorded. Future selection uses the explicitly configured `training.selection_metric`; the default `validation_foreground_miou` maps to `val_foreground_miou`, not loss or test performance.
 
 `plot_history` writes main/total loss, foreground mIoU, pixel accuracy, and flood-critical mIoU curves from actual history only. `plot_validation_class_iou` writes bars. `save_validation_previews` processes fixed validation-loader order, reverses ImageNet normalization `image = normalized*std + mean`, and saves image, ground truth, prediction, and overlay. They never use test samples.
 

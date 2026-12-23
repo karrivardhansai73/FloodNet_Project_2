@@ -105,6 +105,27 @@ def _metric_values(report: Mapping[str, Any], prefix: str) -> Dict[str, Any]:
             f"{prefix}_undefined_iou_classes": report["undefined_iou_classes"]}
 
 
+SELECTION_METRIC_KEYS = {
+    "validation_foreground_miou": "val_foreground_miou",
+    "validation_mean_iou": "val_mean_iou",
+    "validation_flood_critical_miou": "val_flood_critical_miou",
+    "validation_pixel_accuracy": "val_pixel_accuracy",
+}
+
+
+def get_selection_metric(row: Mapping[str, Any], configured_metric: str) -> float:
+    """Return the explicitly configured validation metric used for best-model selection."""
+    if configured_metric not in SELECTION_METRIC_KEYS:
+        raise ValueError(f"Unsupported selection_metric '{configured_metric}'. Choose one of {sorted(SELECTION_METRIC_KEYS)}.")
+    value = float(row[SELECTION_METRIC_KEYS[configured_metric]])
+    return value
+
+
+def is_new_best(current_metric: float, best_metric: float) -> bool:
+    """Accept only finite improvements, never treating an undefined metric as best."""
+    return current_metric == current_metric and current_metric > best_metric
+
+
 def train_one_epoch(model: nn.Module, loader: Iterable[Tuple[Tensor, Tensor]], criterion: SegmentationCrossEntropyLoss,
                     optimizer: Optimizer, scheduler: PolynomialLRScheduler, device: torch.device,
                     scaler: Any, amp_enabled: bool, num_classes: int = 10, accumulation_steps: int = 1,
@@ -117,9 +138,12 @@ def train_one_epoch(model: nn.Module, loader: Iterable[Tuple[Tensor, Tensor]], c
         _freeze_backbone_batch_norm(model)
     metrics = SegmentationMetrics(num_classes, criterion.ignore_index, device)
     optimizer.zero_grad(set_to_none=True)
-    main_numerator = total_numerator = torch.zeros((), device=device)
+    main_numerator = torch.zeros((), device=device)
+    auxiliary_numerator = torch.zeros((), device=device)
+    total_numerator = torch.zeros((), device=device)
     denominator_total = torch.zeros((), device=device)
     successful_updates = 0
+    has_auxiliary_loss = False
     start = time.perf_counter()
     if not hasattr(loader, "__len__"):
         raise ValueError("Training loader must provide a finite length for gradient-accumulation boundaries.")
@@ -137,6 +161,9 @@ def train_one_epoch(model: nn.Module, loader: Iterable[Tuple[Tensor, Tensor]], c
         scaler.scale(loss_for_backward).backward()
         denominator = _loss_denominator(criterion, targets)
         main_numerator += losses["main"].detach() * denominator
+        if "aux" in losses:
+            auxiliary_numerator += losses["aux"].detach() * denominator
+            has_auxiliary_loss = True
         total_numerator += unscaled_total.detach() * denominator
         denominator_total += denominator
         metrics.update(outputs["out"].detach(), targets)
@@ -155,6 +182,7 @@ def train_one_epoch(model: nn.Module, loader: Iterable[Tuple[Tensor, Tensor]], c
     elapsed = time.perf_counter() - start
     values = _metric_values(report, "train")
     values.update({"train_main_loss": float((main_numerator / denominator_total).item()),
+                   "train_aux_loss": float((auxiliary_numerator / denominator_total).item()) if has_auxiliary_loss else None,
                    "train_total_loss": float((total_numerator / denominator_total).item()),
                    "learning_rate": optimizer.param_groups[0]["lr"], "optimizer_updates": successful_updates,
                    "train_seconds": elapsed})
@@ -167,7 +195,8 @@ def validate(model: nn.Module, loader: Iterable[Tuple[Tensor, Tensor]], criterio
     """Evaluate main logits only, without gradients, optimizer steps, or augmentation."""
     model.eval()
     metrics = SegmentationMetrics(num_classes, criterion.ignore_index, device)
-    numerator = denominator_total = torch.zeros((), device=device)
+    numerator = torch.zeros((), device=device)
+    denominator_total = torch.zeros((), device=device)
     for images, targets in tqdm(loader, desc="validation", leave=False):
         images, targets = images.to(device, non_blocking=True), targets.to(device, non_blocking=True)
         outputs = model(images)
@@ -247,7 +276,7 @@ def build_checkpoint(model: nn.Module, optimizer: Optimizer, scheduler: Polynomi
     return {"model_state_dict": model.state_dict(), "optimizer_state_dict": optimizer.state_dict(),
             "scheduler_state_dict": scheduler.state_dict(), "scaler_state_dict": scaler.state_dict(),
             "completed_epoch": completed_epoch, "global_optimizer_step": scheduler.current_step,
-            "best_validation_foreground_miou": best_metric, "best_epoch": best_epoch, "history": history,
+            "best_selection_metric_value": best_metric, "best_epoch": best_epoch, "history": history,
             "configuration": dict(configuration), "split_hashes": dict(split_hashes), "rng_state": capture_rng_state()}
 
 
@@ -331,7 +360,7 @@ def run_training(config: Dict[str, Any], run_directory: Path, resume_path: Optio
     start_epoch, best_metric, best_epoch, history = 0, float("-inf"), -1, []
     if resume_path:
         checkpoint = load_checkpoint(resume_path, model, optimizer, scheduler, scaler, split_hashes, device, config)
-        start_epoch, best_metric, best_epoch, history = checkpoint["completed_epoch"] + 1, checkpoint["best_validation_foreground_miou"], checkpoint["best_epoch"], checkpoint["history"]
+        start_epoch, best_metric, best_epoch, history = checkpoint["completed_epoch"] + 1, checkpoint.get("best_selection_metric_value", checkpoint.get("best_validation_foreground_miou")), checkpoint["best_epoch"], checkpoint["history"]
     for epoch in range(start_epoch, training["epochs"]):
         epoch_start = time.perf_counter()
         train_values = train_one_epoch(model, train_loader, criterion, optimizer, scheduler, device, scaler, training["mixed_precision"],
@@ -340,11 +369,15 @@ def run_training(config: Dict[str, Any], run_directory: Path, resume_path: Optio
         row = {"epoch": epoch + 1, **train_values, **val_values, "epoch_seconds": time.perf_counter() - epoch_start,
                "gpu_peak_allocated_mib": torch.cuda.max_memory_allocated(device) / 1024**2 if device.type == "cuda" else None}
         history.append(row)
-        metric = row["val_foreground_miou"]
-        if metric == metric and metric > best_metric:
+        metric = get_selection_metric(row, training["selection_metric"])
+        if is_new_best(metric, best_metric):
             best_metric, best_epoch = metric, epoch + 1
-            safe_torch_save(build_checkpoint(model, optimizer, scheduler, scaler, epoch, best_metric, best_epoch, history, config, split_hashes), checkpoint_directory / "best_model.pth")
-        safe_torch_save(build_checkpoint(model, optimizer, scheduler, scaler, epoch, best_metric, best_epoch, history, config, split_hashes), checkpoint_directory / "last_checkpoint.pth")
+            checkpoint = build_checkpoint(model, optimizer, scheduler, scaler, epoch, best_metric, best_epoch, history, config, split_hashes)
+            checkpoint["selection_metric"] = training["selection_metric"]
+            safe_torch_save(checkpoint, checkpoint_directory / "best_model.pth")
+        last_checkpoint = build_checkpoint(model, optimizer, scheduler, scaler, epoch, best_metric, best_epoch, history, config, split_hashes)
+        last_checkpoint["selection_metric"] = training["selection_metric"]
+        safe_torch_save(last_checkpoint, checkpoint_directory / "last_checkpoint.pth")
         write_history(history, run_directory)
         best_row = next((item for item in history if item["epoch"] == best_epoch), None)
         with (run_directory / "best_validation_summary.json").open("w", encoding="utf-8") as file:
@@ -356,7 +389,7 @@ def run_training(config: Dict[str, Any], run_directory: Path, resume_path: Optio
         average_seconds = sum(item["epoch_seconds"] for item in history) / len(history)
         remaining_seconds = average_seconds * (training["epochs"] - epoch - 1)
         memory = row["gpu_peak_allocated_mib"]
-        print(f"Epoch {epoch + 1}/{training['epochs']}: val foreground mIoU={metric}, best epoch={best_epoch}, "
+        print(f"Epoch {epoch + 1}/{training['epochs']}: {training['selection_metric']}={metric}, best epoch={best_epoch}, "
               f"epoch_seconds={row['epoch_seconds']:.1f}, ETA_seconds={remaining_seconds:.1f}, GPU_peak_MiB={memory}")
     return history
 

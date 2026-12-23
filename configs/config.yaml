@@ -62,7 +62,7 @@ training:
   class_weight_epsilon: 1.0e-8
   ignore_index: 255
   mixed_precision: true
-  selection_metric: validation_mean_iou
+  selection_metric: validation_foreground_miou
   save_checkpoint_every_epoch: true
   resume_checkpoint: null
   num_workers: 2

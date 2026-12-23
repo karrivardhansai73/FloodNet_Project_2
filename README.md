@@ -154,3 +154,15 @@ Verification modes are explicit and never run automatically:
 ```
 
 Run synthetic verification first. Smoke, overfit, and pilot use actual training data on Colab CUDA but write no baseline checkpoint unless the pilot’s separate directory is selected. Optional faster local file caching is enabled only by passing `--cache-root /content/floodnet_cache`; it copies verified pairs without modifying Drive originals or split manifests.
+
+## Baseline reverification after loss-reporting fix
+
+The archived baseline checkpoint and metrics are preserved. Its historical loss curves are affected by the former accumulator-aliasing bug. The following command reads only `val.json`, the training-only class statistics, the archived run configuration, and `best_model.pth`; it writes new output only to `results/baseline_reverification` and refuses to overwrite an existing nonempty directory.
+
+```bash
+%cd /content/FloodNet_Project_2
+!python -m unittest tests.test_training -v
+!python scripts/verify_baseline.py --expected-best-epoch 27
+```
+
+For future runs, `training.selection_metric` is explicitly consumed. Its intended and default value is `validation_foreground_miou`, which compares classes 1–9 only. Do not use the archived baseline `run_config.yaml` as evidence that its saved `validation_mean_iou` label controlled selection: the archived code selected foreground mIoU directly.
