@@ -47,9 +47,11 @@ model:
 
 training:
   epochs: 30
-  batch_size: 4
+  batch_size: 2
   optimizer: SGD
   learning_rate: 0.0001
+  backbone_learning_rate: null
+  head_learning_rate: null
   momentum: 0.9
   weight_decay: 0.0001
   scheduler: polynomial
@@ -65,6 +67,13 @@ training:
   resume_checkpoint: null
   num_workers: 2
   pin_memory: true
+  gradient_accumulation_steps: 1
+  deterministic: false
+  freeze_backbone_batch_norm: true
+  local_cache_enabled: false
+  local_cache_root: /content/floodnet_cache
+  save_validation_previews: true
+  preview_samples: 3
 
 evaluation:
   ignore_index: 255

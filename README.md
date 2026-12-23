@@ -127,3 +127,30 @@ Phase 4 reads only `/content/drive/MyDrive/FloodNet-Project/splits/training_clas
 ```
 
 The verifier prints real saved **training-only** frequencies and derived weights, plus clearly labeled synthetic loss/metric values. It also performs a lightweight `pretrained=False` PSPNet interface check; it does not train the model.
+
+## Phase 5 training and verification
+
+Training is opt-in and stores every real artifact under an explicit Google Drive run directory. It reads only persistent `train.json`, `val.json`, and `training_class_statistics.json`; `test.json` is not loaded. Start the 30-epoch baseline only when ready:
+
+```bash
+%cd /content/FloodNet_Project_2
+!python -m src.train --config configs/config.yaml --run-dir "/content/drive/MyDrive/FloodNet-Project/results/pspnet_r101_baseline"
+```
+
+Resume a stopped baseline without changing its scheduler budget:
+
+```bash
+!python -m src.train --config configs/config.yaml --run-dir "/content/drive/MyDrive/FloodNet-Project/results/pspnet_r101_baseline" --resume "/content/drive/MyDrive/FloodNet-Project/checkpoints/pspnet_r101_baseline/last_checkpoint.pth"
+```
+
+Verification modes are explicit and never run automatically:
+
+```bash
+!python scripts/verify_phase5.py --mode synthetic
+!python scripts/verify_phase5.py --mode smoke --batch-size 2
+!python scripts/verify_phase5.py --mode smoke --batch-size 4
+!python scripts/verify_phase5.py --mode overfit --steps 50
+!python scripts/verify_phase5.py --mode pilot
+```
+
+Run synthetic verification first. Smoke, overfit, and pilot use actual training data on Colab CUDA but write no baseline checkpoint unless the pilot’s separate directory is selected. Optional faster local file caching is enabled only by passing `--cache-root /content/floodnet_cache`; it copies verified pairs without modifying Drive originals or split manifests.
