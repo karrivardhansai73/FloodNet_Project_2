@@ -5,7 +5,7 @@ project:
 
 paths:
   # Code is cloned here in Colab; persistent data stays on mounted Google Drive.
-  project_root: /content/FloodNet-Project
+  project_root: /content/FloodNet_Project_2
   persistent_storage_root: /content/drive/MyDrive/FloodNet-Project
   dataset_root: /content/drive/MyDrive/FloodNet-Project/archive (1)/FloodNet Challenge - Track 1
   final_dataset_manifest: /content/drive/MyDrive/FloodNet-Project/final_dataset.json
@@ -38,10 +38,12 @@ dataset:
 model:
   architecture: PSPNet
   backbone: resnet101
-  pretrained_backbone: true
+  pretrained: true
   output_stride: 8
-  pyramid_pool_scales: [1, 2, 3, 6]
+  pyramid_bins: [1, 2, 3, 6]
   auxiliary_head: true
+  dropout: 0.1
+  input_size: 512
 
 training:
   epochs: 30

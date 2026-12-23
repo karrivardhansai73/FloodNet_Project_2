@@ -17,7 +17,7 @@ The original dataset is never changed or committed.
 | Location | Contents | Git status |
 | --- | --- | --- |
 | Local project / GitHub repository | Code, configs, tests, scripts, notebooks, and documentation | Commit these files. |
-| `/content/FloodNet-Project` in Colab | Disposable clone of the code repository | Recreated by `git clone`. |
+| `/content/FloodNet_Project_2` in Colab | Disposable clone of the code repository | Recreated by `git clone`. |
 | `/content/drive/MyDrive/FloodNet-Project` | Dataset, `final_dataset.json`, `splits/`, checkpoints, and results | Never commit or upload to GitHub. |
 
 `configs/config.yaml` keeps the code location and the absolute Google Drive storage paths separate. It can be adjusted for another persistent-storage location without changing source code.
@@ -69,8 +69,8 @@ drive.mount("/content/drive")
 ```
 
 ```bash
-!git clone https://github.com/YOUR-ACCOUNT/YOUR-REPOSITORY.git /content/FloodNet-Project
-%cd /content/FloodNet-Project
+!git clone https://github.com/YOUR-ACCOUNT/YOUR-REPOSITORY.git /content/FloodNet_Project_2
+%cd /content/FloodNet_Project_2
 !pip install -r requirements.txt
 !python -m unittest tests.test_manifest_formats -v
 ```
@@ -78,7 +78,7 @@ drive.mount("/content/drive")
 For a later Colab session, reuse the clone and download only approved code updates:
 
 ```bash
-%cd /content/FloodNet-Project
+%cd /content/FloodNet_Project_2
 !git pull --ff-only origin main
 !pip install -r requirements.txt
 ```
@@ -88,7 +88,7 @@ For a later Colab session, reuse the clone and download only approved code updat
 Run Phase 2 against the Google Drive dataset with Linux shell syntax:
 
 ```bash
-%cd /content/FloodNet-Project
+%cd /content/FloodNet_Project_2
 !python src/split_dataset.py \
   --manifest "/content/drive/MyDrive/FloodNet-Project/final_dataset.json" \
   --output-dir "/content/drive/MyDrive/FloodNet-Project/splits" \
@@ -97,3 +97,21 @@ Run Phase 2 against the Google Drive dataset with Linux shell syntax:
 ```
 
 Complete saved split files are loaded rather than replaced. Use `--overwrite` only after reviewing a deliberate split change. Do not run `git add -f` on ignored data, credentials, or model artifacts.
+
+## Phase 3 model verification
+
+PSPNet source is in `src/model.py`. It uses a trainable torchvision ResNet101 encoder with output stride 8, GroupNorm in newly initialized PPM/head layers, and no softmax before logits are returned. Verification uses synthetic tensors only; it neither reads the FloodNet dataset nor trains a model.
+
+```bash
+%cd /content/FloodNet_Project_2
+!python -m unittest tests.test_model -v
+!python scripts/verify_phase3.py
+```
+
+The default uses `pretrained=False`, so tests do not require an internet download. To separately verify ImageNet ResNet101 weight loading on a Colab runtime with network access, run:
+
+```bash
+!python scripts/verify_phase3.py --pretrained
+```
+
+Expected 512×512 batch-one dimensions are layer3 `[1, 1024, 64, 64]`, layer4 `[1, 2048, 64, 64]`, PPM output `[1, 4096, 64, 64]`, and main logits `[1, 10, 512, 512]`. Synthetic logits and masks are architecture checks, not FloodNet predictions or metrics.
